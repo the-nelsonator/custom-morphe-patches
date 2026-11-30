@@ -1,28 +1,30 @@
 package app.nelsonator.patches.twitter.layout.video
 
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.literal
 import app.morphe.patcher.methodCall
 import com.android.tools.smali.dexlib2.AccessFlags
 
 /**
- * Immersive (full-screen) video scale-mode resolver.
+ * Immersive (full-screen) video scale-mode resolver (com.x.video.tab).
  *
- * Decompiled shape (12.43.0, com.x.video.tab):
+ * Both known shapes share the same core:
  * ```
- * static VideoScaleMode resolve(Float aspect, int width, int height, int insetTop, int insetBottom) {
- *     ...
- *     int available = height - coerceAtLeast(insetTop, 0) - coerceAtLeast(insetBottom, 0);
- *     float screen = width / available;
- *     return Math.max(screen / aspect, aspect / screen) > 1.3f ? Fit : Zoom;
- * }
+ * int available = height - coerceAtLeast(insetTop, 0) - coerceAtLeast(insetBottom, 0);
+ * float screen = width / available;
+ * mode = Math.max(screen / aspect, aspect / screen) > 1.3f ? Fit : Zoom;
  * ```
- * Returning `Zoom` crops the video to fill the screen.
+ * - 12.43.0: `static VideoScaleMode L(Float, int, int, int, int)` returns the mode.
+ * - 12.46.1: `static ImmersiveVideoCover L(int, int, int, boolean x4, int, Float)` returns
+ *   `ImmersiveVideoCover(bottomInsetPx, mode, topInsetPx)`, with zero insets unless the mode is Zoom.
+ *
+ * Returning `Zoom` crops the video to fill the screen. Parameters are deliberately not
+ * fingerprinted so both shapes match.
  */
 object ImmersiveVideoScaleModeFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
     returnType = "L",
-    parameters = listOf("Ljava/lang/Float;", "I", "I", "I", "I"),
     filters = listOf(
         methodCall(
             definingClass = "Lkotlin/ranges/RangesKt;",
@@ -36,6 +38,7 @@ object ImmersiveVideoScaleModeFingerprint : Fingerprint(
             parameters = listOf("F", "F"),
             returnType = "F"
         ),
-        literal(1.3f)
+        literal(1.3f),
+        fieldAccess(name = "Zoom")
     )
 )
